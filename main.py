@@ -1,0 +1,215 @@
+import base64
+import streamlit as st
+from google import genai
+from dotenv import load_dotenv
+
+client = genai.Client()
+
+st.set_page_config(page_title="MHT-CET College Predictor", layout="centered")
+
+# --- Function to Encode Image to Base64 ---
+def get_base64_image(image_path):
+    try:
+        with open(image_path, "rb") as img_file:
+            return base64.b64encode(img_file.read()).decode()
+    except FileNotFoundError:
+        return ""
+
+# Convert your background image (ensure 43a3d292.jpg is in your app folder)
+img_base64 = get_base64_image("43a3d292.jpg")
+
+# --- Custom CSS for Full-Screen Image Background + Glassmorphism ---
+st.markdown(
+    f"""
+    <style>
+    /* Full page background with your image */
+    [data-testid="stAppViewContainer"] {{
+        background-image: linear-gradient(
+            rgba(11, 15, 30, 0.72), 
+            rgba(11, 15, 30, 0.82)
+        ), url("data:image/jpeg;base64,{img_base64}");
+        background-size: cover;
+        background-position: center center;
+        background-attachment: fixed;
+        background-repeat: no-repeat;
+    }}
+    
+    /* Make Streamlit main container and header transparent */
+    [data-testid="stAppViewContainer"] > .main,
+    [data-testid="stHeader"] {{
+        background: transparent !important;
+    }}
+
+    /* Card styling with glassmorphism */
+    .live-header-card {{
+        text-align: center;
+        padding: 26px 20px;
+        border-radius: 20px;
+        background: rgba(15, 18, 34, 0.78);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 213, 79, 0.35);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+        margin-bottom: 22px;
+    }}
+    .live-header-title {{
+        margin: 0;
+        font-size: clamp(1.45rem, 3.1vw, 2.35rem);
+        font-weight: 850;
+        white-space: nowrap;
+        background: linear-gradient(90deg, #ff5f6d, #ffc371, #fff1a8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }}
+    .live-header-subtitle {{
+        margin: 8px 0 0 0;
+        color: #dbe2f1;
+        font-size: 1rem;
+    }}
+
+    /* Primary prediction button */
+    div.stButton > button[kind="primary"] {{
+        background: linear-gradient(90deg, #ff4b4b, #ffa726);
+        color: #0b0d17;
+        font-weight: 800;
+        border: none;
+        border-radius: 12px;
+        width: 100%;
+        padding: 0.7rem 1.5rem;
+    }}
+    div[data-testid="stTextInput"] input:disabled {{
+        background: rgba(15, 18, 34, 0.85) !important;
+        color: #ffd54f !important;
+        -webkit-text-fill-color: #ffd54f !important;
+        font-weight: 700 !important;
+        border: 1px solid rgba(255, 167, 38, 0.45) !important;
+    }}
+
+    /* Prediction container styling */
+    .prediction-container {{
+        background: rgba(15, 18, 34, 0.82);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 167, 38, 0.3);
+        border-radius: 16px;
+        padding: 22px;
+        margin-top: 15px;
+        color: #f1f5f9;
+    }}
+    </style>
+
+    <div class="live-header-card">
+        <h1 class="live-header-title">🎓 MHT-CET College Predictor</h1>
+        <p class="live-header-subtitle">🧭 Instant CAP college &amp; branch matches from your percentile, category, and Maharashtra district.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+# --- 3. Synced Percentile ---
+if "percentile" not in st.session_state:
+    st.session_state.percentile = 85.00
+
+def sync_from_slider():
+    st.session_state.percentile = st.session_state.p_slider
+
+def sync_from_input():
+    st.session_state.percentile = st.session_state.p_input
+
+p = st.session_state.percentile
+st.markdown(
+    f"""
+    <div style="background:rgba(15,18,34,0.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,167,38,0.35);border-radius:16px;padding:14px 18px;margin-bottom:8px;">
+        <div style="color:#f1f5f9;font-weight:700;">📊 MHT-CET Percentile: <span style="color:#ffd54f;font-size:1.5rem;">{p:.2f}%ile</span></div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+col_s, col_n = st.columns([3, 1.2])
+with col_s:
+    st.slider("Slider", 0.0, 100.0, st.session_state.percentile, 0.01, key="p_slider", on_change=sync_from_slider, label_visibility="collapsed")
+with col_n:
+    st.number_input("Exact", 0.0, 100.0, st.session_state.percentile, 0.01, key="p_input", on_change=sync_from_input, label_visibility="collapsed")
+percentile = st.session_state.percentile
+
+# --- 4. Caste & City ---
+if "show_caste_box" not in st.session_state:
+    st.session_state.show_caste_box = False
+if "saved_caste" not in st.session_state:
+    st.session_state.saved_caste = None
+if "show_city_box" not in st.session_state:
+    st.session_state.show_city_box = False
+if "saved_city" not in st.session_state:
+    st.session_state.saved_city = None
+
+def save_caste():
+    st.session_state.saved_caste = st.session_state.temp_caste
+    st.session_state.show_caste_box = False
+
+def save_city():
+    st.session_state.saved_city = st.session_state.temp_city
+    st.session_state.show_city_box = False
+
+if st.button("Select Caste"):
+    st.session_state.show_caste_box = True
+    st.session_state.saved_caste = None
+
+if st.session_state.show_caste_box:
+    with st.container(height=150):
+        st.radio("Caste", ["SC", "ST", "OBC", "General", "EWS", "SEBC"], index=None, label_visibility="collapsed", key="temp_caste", on_change=save_caste)
+
+if st.session_state.saved_caste is not None:
+    st.text_input("Selected Caste", value=st.session_state.saved_caste, disabled=True)
+
+if st.button("Select City"):
+    st.session_state.show_city_box = True
+    st.session_state.saved_city = None
+
+if st.session_state.show_city_box:
+    maharashtra_districts = [
+        "Ahmednagar (Ahilyanagar)", "Akola", "Amravati", "Aurangabad (Chhatrapati Sambhajinagar)",
+        "Beed", "Bhandara", "Buldhana", "Chandrapur", "Dhule", "Gondia", "Jalgaon", "Jalna",
+        "Kolhapur", "Latur", "Mumbai City", "Mumbai Suburban", "Nagpur", "Nanded", "Nandurbar",
+        "Nashik", "Osmanabad (Dharashiv)", "Palghar", "Parbhani", "Pune", "Raigad", "Ratnagiri",
+        "Sangli", "Satara", "Sindhudurg", "Solapur", "Thane", "Wardha", "Washim", "Yavatmal",
+    ]
+    with st.container(height=200):
+        st.radio("City", maharashtra_districts, index=None, label_visibility="collapsed", key="temp_city", on_change=save_city)
+
+if st.session_state.saved_city is not None:
+    st.text_input("Selected City", value=st.session_state.saved_city, disabled=True)
+
+system_instruction = (
+    "You are an expert MHT-CET engineering admission mentor for Maharashtra. "
+    "Suggest realistic engineering colleges and branches based on the student's "
+    "percentile, category/caste, and preferred district."
+)
+
+if st.button("Predict Colleges", type="primary"):
+    if not st.session_state.saved_caste or not st.session_state.saved_city:
+        st.warning("Please select both Caste and City before predicting.")
+    else:
+        query = (
+            f"I scored {percentile} percentile in MHT-CET. "
+            f"My category is {st.session_state.saved_caste} and my preferred district is "
+            f"{st.session_state.saved_city}. Suggest suitable engineering colleges and branches."
+        )
+        try:
+            with st.spinner("Finding best colleges for you..."):
+                response = client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=query,
+                    config={
+                        "system_instruction": system_instruction,
+                        "temperature": 0.3,
+                        "max_output_tokens": 2048,
+                    },
+                )
+            
+            # Safely render response without wrapping dynamic text in f-strings:
+            st.markdown('<div class="prediction-container">', unsafe_allow_html=True)
+            st.markdown(response.text)
+            st.markdown('</div>', unsafe_allow_html=True)
+            
+        except Exception as e:
+            st.error(f"Error generating prediction: {e}")
