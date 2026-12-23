@@ -35,6 +35,7 @@
 - MHT-CET percentile
 - Caste/category
 - Preferred Maharashtra district
+- LINK:https://mhtcet.streamlit.app/
 
 Gemini analyzes these inputs and returns realistic engineering college and branch suggestions.
 
