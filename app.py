@@ -1,5 +1,4 @@
 import base64
-from pathlib import Path
 import streamlit as st
 from google import genai
 from dotenv import load_dotenv
@@ -9,31 +8,18 @@ client = genai.Client()
 
 st.set_page_config(page_title="MHT-CET College Predictor", layout="centered")
 
-img_path = Path(__file__).with_name("images.png")
-img_base64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+# --- Function to Encode Image to Base64 ---
+def get_base64_image(image_path):
+    try:
+        with open(image_path, "rb") as img_file:
+            return base64.b64encode(img_file.read()).decode()
+    except FileNotFoundError:
+        return ""
 
-st.markdown(
-    f"""
-    <style>
-    [data-testid="stAppViewContainer"] {{
-        background-image: linear-gradient(
-            rgba(11, 15, 30, 0.55),
-            rgba(11, 15, 30, 0.72)
-        ), url("data:image/png;base64,{img_base64}");
-        background-size: cover;
-        background-position: center center;
-        background-attachment: fixed;
-        background-repeat: no-repeat;
-    }}
-    [data-testid="stAppViewContainer"] > .main,
-    [data-testid="stHeader"] {{
-        background: transparent;
-    }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+# Convert your background image (ensure 43a3d292.jpg is in your app folder)
+img_base64 = get_base64_image("43a3d292.jpg")
 
+# --- Custom CSS for Full-Screen Image Background + Glassmorphism ---
 st.markdown(
     f"""
     <style>
