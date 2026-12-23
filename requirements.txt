@@ -1,4 +1,4 @@
 python-dotenv
 rich
 streamlit
-goggle-gemini
+goggle-genai
