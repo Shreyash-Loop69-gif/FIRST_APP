@@ -1,0 +1,4 @@
+python-dotenv
+rich
+streamlit
+goggle-gemini
